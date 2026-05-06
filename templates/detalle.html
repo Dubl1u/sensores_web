@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Análisis de Datos</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h2>Análisis de Datos</h2>
+    <a href="/dashboard">⬅ Volver</a> | <a href="/logout">Cerrar sesión</a>
+
+    <div style="margin-top:20px;">
+      <button onclick="cargarDatos('24h')">Últimas 24h</button>
+      <button onclick="cargarDatos('7d')">Últimos 7 días</button>
+      <button onclick="cargarDatos('30d')">Últimos 30 días</button>
+
+      <div style="margin-top:10px;">
+        <label>Personalizado:</label>
+        <input type="datetime-local" id="desde">
+        <input type="datetime-local" id="hasta">
+        <button onclick="cargarDatos('custom')">Filtrar</button>
+      </div>
+    </div>
+
+    <div style="margin-top:30px;">
+      <label for="variable">Variable:</label>
+      <select id="variable" onchange="actualizarGrafico()">
+        <option value="temp_dht">Temperatura DHT</option>
+        <option value="temp_bmp">Temperatura BMP</option>
+        <option value="humedad">Humedad</option>
+        <option value="presion">Presión</option>
+        <option value="luz">Luz</option>
+      </select>
+    </div>
+
+    <canvas id="grafico" height="120" style="margin-top:20px;"></canvas>
+  </div>
+
+  <script>
+    let chart;
+    let datosGlobales = [];
+
+    async function cargarDatos(rango) {
+      let url = `/api/analisis?rango=${rango}`;
+      if (rango === 'custom') {
+        const desde = document.getElementById('desde').value;
+        const hasta = document.getElementById('hasta').value;
+        if (!desde || !hasta) return alert("Selecciona ambas fechas.");
+        url += `&desde=${desde}&hasta=${hasta}`;
+      }
+
+      const res = await fetch(url);
+      datosGlobales = await res.json();
+      actualizarGrafico();
+    }
+
+    function actualizarGrafico() {
+      if (!datosGlobales.length) return;
+      const variable = document.getElementById('variable').value;
+
+      const etiquetas = datosGlobales.map(d => d.fecha);
+      const valores = datosGlobales.map(d => d[variable]);
+
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById('grafico'), {
+        type: 'line',
+        data: {
+          labels: etiquetas,
+          datasets: [{
+            label: variable.toUpperCase(),
+            data: valores,
+            borderColor: 'blue',
+            fill: false,
+            tension: 0.2
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            title: {
+              display: true,
+              text: `Gráfico de ${variable.toUpperCase()}`
+            },
+            zoom: {
+              zoom: {
+                wheel: { enabled: true },
+                pinch: { enabled: true },
+                mode: 'x',
+              },
+              pan: { enabled: true, mode: 'x' }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: 'Fecha y hora' },
+            },
+            y: {
+              title: { display: true, text: variable },
+              beginAtZero: true
+            }
+          }
+        }
+      });
+    }
+
+    // Carga inicial
+    cargarDatos('24h');
+  </script>
+</body>
+</html>
